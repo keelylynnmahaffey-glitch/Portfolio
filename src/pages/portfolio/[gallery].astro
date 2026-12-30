@@ -1,0 +1,84 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+
+const MAX_IMAGE_BYTES = 1024 * 1024;
+const slugFor = (id: string) => id.replace(/\/index$/, '');
+const imageFiles = import.meta.glob<{ default: ImageMetadata }>(
+  '/src/content/galleries/**/*.{jpg,jpeg,webp}',
+  { eager: true },
+);
+const imageFor = (galleryId: string, filename: string) =>
+  imageFiles[`/src/content/galleries/${slugFor(galleryId)}/${filename}`]?.default;
+
+export async function getStaticPaths() {
+  const galleries = await getCollection('galleries');
+  const slugFor = (id: string) => id.replace(/\/index$/, '');
+  return galleries.map((gallery) => ({
+    params: { gallery: slugFor(gallery.id) },
+    props: { gallery },
+  }));
+}
+
+const { gallery } = Astro.props;
+const photos = gallery.data.photos.map((photo) => ({
+  ...photo,
+  image: imageFor(gallery.id, photo.filename),
+}));
+const missingPhotos = photos.filter((photo) => !photo.image).map((photo) => photo.filename);
+if (missingPhotos.length) {
+  throw new Error(`Gallery "${gallery.data.title}" references missing image file(s): ${missingPhotos.join(', ')}`);
+}
+const oversizedPhotos = photos.flatMap((photo) => {
+  const path = resolve(process.cwd(), 'src/content/galleries', slugFor(gallery.id), photo.filename);
+  const bytes = statSync(path).size;
+  return bytes > MAX_IMAGE_BYTES ? [`${photo.filename} (${(bytes / 1024 / 1024).toFixed(2)} MB)`] : [];
+});
+if (oversizedPhotos.length) {
+  throw new Error(`Gallery "${gallery.data.title}" has image file(s) over 1 MB: ${oversizedPhotos.join(', ')}`);
+}
+const hero = photos[0];
+const description = gallery.data.description || `Browse the ${gallery.data.title} photography collection.`;
+---
+
+<SiteLayout title={`${gallery.data.title} | Photography Portfolio`} description={description} currentPage="portfolio" currentGallery={slugFor(gallery.id)}>
+  <section class="gallery-hero" aria-labelledby="gallery-title">
+    {hero?.image ? (
+      <Image src={hero.image} alt={hero.alt} widths={[640, 960, 1440, 1920]} sizes="100vw" format="webp" loading="eager" />
+    ) : <div class="hero-placeholder" aria-hidden="true"></div>}
+    <div class="hero-shade"></div>
+    <h1 id="gallery-title">{gallery.data.title}</h1>
+  </section>
+  {gallery.data.description && <p class="gallery-description">{gallery.data.description}</p>}
+  {photos.length ? (
+    <section class="photo-gallery" aria-label={`${gallery.data.title} photographs`}>
+      {photos.map((photo) => photo.image ? (
+        <figure class="photo-item">
+          <Image src={photo.image} alt={photo.alt} widths={[480, 800, 1200]} sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw" format="webp" loading="lazy" />
+          {photo.caption && <figcaption>{photo.caption}</figcaption>}
+        </figure>
+      ) : null)}
+    </section>
+  ) : (
+    <p class="empty-gallery">Photographs for this collection will be added here.</p>
+  )}
+</SiteLayout>
+
+<style>
+  .gallery-hero { position: relative; display: grid; min-height: min(76svh, 56rem); place-items: center; overflow: hidden; background: #e8e6df; }
+  .gallery-hero :global(img), .hero-placeholder, .hero-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .gallery-hero :global(img) { object-fit: cover; }
+  .hero-placeholder { background: linear-gradient(145deg, #e8e6df, #d8d5cb); }
+  .hero-shade { background: rgb(0 0 0 / 22%); }
+  h1 { position: relative; z-index: 1; margin: 0; padding: 1rem; color: white; text-align: center; text-shadow: 0 2px 18px rgb(0 0 0 / 25%); font: 400 clamp(3.5rem, 10vw, 8rem)/.95 Georgia, serif; }
+  .gallery-description { max-width: 52rem; margin: 0 auto; padding: 3rem var(--page-gutter) 0; color: #565650; line-height: 1.7; }
+  .photo-gallery { columns: 3 18rem; column-gap: clamp(.75rem, 1.8vw, 1.5rem); padding: clamp(2rem, 5vw, 4rem) var(--page-gutter) clamp(4rem, 8vw, 7rem); }
+  .photo-item { break-inside: avoid; margin: 0 0 clamp(.75rem, 1.8vw, 1.5rem); }
+  .photo-item :global(img) { display: block; width: 100%; height: auto; }
+  .photo-item figcaption { padding-top: .65rem; color: #565650; font-size: .85rem; line-height: 1.5; }
+  .empty-gallery { margin: 0; padding: 4rem var(--page-gutter) 6rem; color: #565650; }
+  @media (max-width: 600px) { .photo-gallery { columns: 1; } }
+</style>

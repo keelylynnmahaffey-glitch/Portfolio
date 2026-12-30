@@ -1,0 +1,110 @@
+---
+import { getCollection } from 'astro:content';
+
+interface Props {
+  title?: string;
+  description?: string;
+  currentPage?: 'home' | 'about' | 'portfolio';
+  currentGallery?: string;
+}
+
+const {
+  title = 'Photography Portfolio',
+  description = 'A photography portfolio.',
+  currentPage = 'home',
+  currentGallery,
+} = Astro.props;
+const galleries = (await getCollection('galleries')).toSorted((a, b) => a.id.localeCompare(b.id));
+const gallerySlug = (id: string) => id.replace(/\/index$/, '');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#f7f6f2" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a class:list={['nav-link', { 'is-current': currentPage === 'home' }]} href="/" aria-current={currentPage === 'home' ? 'page' : undefined}>Home</a>
+        <details class="portfolio-menu">
+          <summary class:list={['nav-link', { 'is-current': currentPage === 'portfolio' }]}>Portfolio</summary>
+          <div class="menu-panel">
+            {galleries.length ? <ul>{galleries.map((gallery) => {
+              const slug = gallerySlug(gallery.id);
+              return <li><a href={`/portfolio/${slug}/`} aria-current={currentGallery === slug ? 'page' : undefined}>{gallery.data.title}</a></li>;
+            })}</ul> : <p>No gallery sections yet.</p>}
+          </div>
+        </details>
+        <a class="wordmark" href="/" aria-label="Photography Portfolio home">Portfolio</a>
+        <a class="nav-link" href="/#about" data-about-link>About</a>
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <a href="/" class="footer-mark">Portfolio</a>
+      <span>Photography portfolio</span>
+    </footer>
+  </body>
+</html>
+
+{currentPage === 'home' && <script>
+  const aboutLink = document.querySelector<HTMLAnchorElement>('[data-about-link]');
+  const syncAboutLocation = () => {
+    if (!aboutLink) return;
+    const isAboutLocation = window.location.hash === '#about';
+    if (isAboutLocation) aboutLink.setAttribute('aria-current', 'location');
+    else aboutLink.removeAttribute('aria-current');
+    aboutLink.classList.toggle('is-current', isAboutLocation);
+  };
+  syncAboutLocation();
+  window.addEventListener('hashchange', syncAboutLocation);
+</script>}
+
+<style is:global>
+  :root {
+    font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+    color: #242421;
+    background: #f7f6f2;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    --page-gutter: clamp(1.25rem, 5vw, 5rem);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; min-width: 320px; }
+  a { color: inherit; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid #8b5b3b; outline-offset: 5px; }
+  .skip-link { position: fixed; z-index: 20; top: .75rem; left: .75rem; padding: .75rem 1rem; background: #fff; transform: translateY(-150%); }
+  .skip-link:focus { transform: none; }
+  .site-header { position: absolute; z-index: 10; top: 0; left: 0; width: 100%; padding: 1rem var(--page-gutter); }
+  .primary-nav { display: grid; grid-template-columns: 1fr 1fr auto 1fr; align-items: center; gap: clamp(.75rem, 2vw, 2rem); min-height: 3.5rem; padding: .5rem 1.25rem; border: 1px solid rgb(255 255 255 / 35%); border-radius: 2px; background: rgb(247 246 242 / 78%); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .nav-link { justify-self: start; text-decoration: none; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+  .nav-link.is-current { text-decoration: underline; text-underline-offset: .35rem; }
+  .wordmark { justify-self: center; text-decoration: none; font-family: Georgia, serif; font-size: 1.25rem; letter-spacing: .04em; }
+  .primary-nav > .nav-link:last-child { justify-self: end; }
+  .portfolio-menu { position: relative; }
+  .portfolio-menu summary { list-style: none; cursor: pointer; }
+  .portfolio-menu summary::-webkit-details-marker { display: none; }
+  .portfolio-menu summary::after { content: "⌄"; margin-left: .4rem; }
+  .menu-panel { position: absolute; top: calc(100% + 1rem); left: 0; width: min(17rem, 75vw); padding: 1rem 1.15rem; background: #f7f6f2; box-shadow: 0 12px 30px rgb(0 0 0 / 12%); }
+  .menu-panel p { margin: 0; font-size: .9rem; }
+  .menu-panel ul { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+  .menu-panel a { font-size: .85rem; text-decoration: none; }
+  .menu-panel a:hover { text-decoration: underline; text-underline-offset: .2rem; }
+  .site-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 2rem var(--page-gutter); border-top: 1px solid #deddd7; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+  .footer-mark { font-family: Georgia, serif; font-size: 1rem; letter-spacing: 0; text-decoration: none; text-transform: none; }
+  @media (max-width: 520px) {
+    .site-header { padding: .65rem .65rem; }
+    .primary-nav { grid-template-columns: auto auto 1fr auto; gap: .55rem; padding: .5rem .65rem; }
+    .nav-link { font-size: .65rem; letter-spacing: .04em; }
+    .wordmark { font-size: 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
