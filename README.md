@@ -22,6 +22,12 @@ npm.cmd run build
 
 The generated static site is written to `dist/`.
 
+## Deploy to GitHub Pages
+
+The project is configured for the repository site at `https://keelylynnmahaffey-glitch.github.io/Portfolio/`. The workflow in `.github/workflows/deploy.yml` builds and deploys whenever a commit reaches `main`, and it can also be started manually from the repository's **Actions** tab.
+
+To enable Pages the first time, open the repository on GitHub and go to **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. Then push the project changes to `main`. When the workflow finishes successfully, open the deployed URL above; workflow status and any build errors are available in the **Actions** tab.
+
 ## Add a gallery
 
 Create one folder per category under `src/content/galleries/`. Each folder must contain one `index.md` and the image files it lists:
